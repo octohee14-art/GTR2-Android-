@@ -1,1 +1,74 @@
 
+name: GTR2 Android - Build SwARc Lifter
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-lifter:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout GTR2 Android
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            cmake \
+            ninja-build \
+            clang-22 \
+            llvm-22-dev \
+            libsdl3-dev \
+            libfreetype-dev \
+            glslang-tools \
+            pkg-config \
+            libavformat-dev \
+            libavcodec-dev \
+            libavutil-dev \
+            libswscale-dev
+
+      - name: Checkout SwARc
+        uses: actions/checkout@v4
+        with:
+          repository: JTM-rootstorm/SwARc
+          ref: main
+          path: third_party/SwARc
+
+      - name: Configure SwARc
+        run: |
+          cmake -S third_party/SwARc \
+            -B third_party/SwARc/build \
+            -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_C_COMPILER=clang-22 \
+            -DCMAKE_CXX_COMPILER=clang++-22 \
+            -DRECOMP_LLVM_ROOT=/usr/lib/llvm-22 \
+            -DRECOMP_ALLOW_MISSING_TEST_TOOLS=ON
+
+      - name: Build recomp_lift
+        run: |
+          cmake --build third_party/SwARc/build \
+            --target recomp_lift \
+            --parallel 2
+
+      - name: Verify lifter
+        run: |
+          find third_party/SwARc/build \
+            -type f -name recomp_lift -print
+          test -f third_party/SwARc/build/tools/lifter_x86/recomp_lift
+          echo "SWARC LIFTER BUILD OK"
+
+      - name: Upload lifter
+        uses: actions/upload-artifact@v4
+        with:
+          name: swarc-recomp-lift-linux
+          path: |
+            third_party/SwARc/build/tools/lifter_x86/recomp_lift
+            third_party/SwARc/build/bin/
+          if-no-files-found: error
