@@ -1,0 +1,38 @@
+
+name: GTR2 Android - SwARc Source Check
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  swarc-source:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout GTR2 Android
+        uses: actions/checkout@v4
+
+      - name: Checkout SwARc
+        uses: actions/checkout@v4
+        with:
+          repository: JTM-rootstorm/SwARc
+          ref: main
+          path: third_party/SwARc
+
+      - name: Verify SwARc source
+        run: |
+          test -f third_party/SwARc/CMakeLists.txt
+          test -d third_party/SwARc/tools/lifter_x86
+          test -d third_party/SwARc/platforms/win32
+          test -f third_party/SwARc/README.md
+
+          echo "=== SwARc revision ==="
+          git -C third_party/SwARc rev-parse HEAD
+
+          echo "=== Required source files ==="
+          ls third_party/SwARc/tools/lifter_x86
+          echo "SWARC SOURCE OK"
