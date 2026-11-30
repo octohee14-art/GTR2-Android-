@@ -1,4 +1,3 @@
-
 name: GTR2 Android - Toolchain Bootstrap
 
 on:
@@ -27,6 +26,8 @@ jobs:
 
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          packages: ""
 
       - name: Install Android NDK
         run: |
