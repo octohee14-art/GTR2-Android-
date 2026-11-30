@@ -35,6 +35,13 @@ jobs:
             libavutil-dev \
             libswscale-dev \
             patchelf
+
+      - name: Checkout SwARc
+        uses: actions/checkout@v4
+        with:
+          repository: JTM-rootstorm/SwARc
+          ref: main
+          path: third_party/SwARc
             
       - name: Checkout private GTR2 assets
         uses: actions/checkout@v4
