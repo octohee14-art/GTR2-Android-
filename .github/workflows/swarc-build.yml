@@ -33,8 +33,9 @@ jobs:
             libavformat-dev \
             libavcodec-dev \
             libavutil-dev \
-            libswscale-dev
-
+            libswscale-dev \
+            patchelf
+            
       - name: Checkout SwARc
         uses: actions/checkout@v4
         with:
@@ -66,11 +67,40 @@ jobs:
           test -f third_party/SwARc/build/tools/lifter_x86/recomp_lift
           echo "SWARC LIFTER BUILD OK"
 
-      - name: Upload lifter
+      - name: Package lifter and shared libraries
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          BUILD_DIR="third_party/SwARc/build"
+          BUNDLE_DIR="$GITHUB_WORKSPACE/swarc-lifter-bundle"
+
+          mkdir -p "$BUNDLE_DIR"
+
+          LIFTER="$(find "$BUILD_DIR" -type f -name recomp_lift -print -quit)"
+          test -n "$LIFTER"
+
+          install -m 755 "$LIFTER" "$BUNDLE_DIR/recomp_lift"
+
+          while IFS= read -r -d '' LIB; do
+            install -m 755 "$LIB" "$BUNDLE_DIR/$(basename "$LIB")"
+          done < <(find "$BUILD_DIR" -type f \( -name '*.so' -o -name '*.so.*' \) -print0)
+
+          patchelf --set-rpath '$ORIGIN' "$BUNDLE_DIR/recomp_lift"
+
+          echo "Bundle contents:"
+          ls -lah "$BUNDLE_DIR"
+
+          ldd "$BUNDLE_DIR/recomp_lift" | tee "$BUNDLE_DIR/ldd-report.txt"
+
+          if grep -q "not found" "$BUNDLE_DIR/ldd-report.txt"; then
+            echo "ERROR: unresolved shared library dependency"
+            exit 1
+          fi
+
+      - name: Upload lifter bundle
         uses: actions/upload-artifact@v4
         with:
           name: swarc-recomp-lift-linux
-          path: |
-            third_party/SwARc/build/tools/lifter_x86/recomp_lift
-            third_party/SwARc/build/bin/
+          path: swarc-lifter-bundle/
           if-no-files-found: error
