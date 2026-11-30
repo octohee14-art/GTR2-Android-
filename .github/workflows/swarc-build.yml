@@ -36,12 +36,12 @@ jobs:
             libswscale-dev \
             patchelf
             
-      - name: Checkout SwARc
+      - name: Checkout private GTR2 assets
         uses: actions/checkout@v4
         with:
-          repository: JTM-rootstorm/SwARc
-          ref: main
-          path: third_party/SwARc
+          repository: octohee14-art/GTR2-Private-Assets
+          token: ${{ secrets.PRIVATE_ASSETS_TOKEN }}
+          path: private-assets
 
       - name: Configure SwARc
         run: |
@@ -97,6 +97,38 @@ jobs:
             echo "ERROR: unresolved shared library dependency"
             exit 1
           fi
+
+      - name: Prepare symbols
+        run: |
+          mkdir -p symbols generated
+          touch symbols/functions.tsv
+          touch symbols/exports.tsv
+          touch symbols/jumptables.tsv
+          touch lifter.manifest
+
+      - name: Lift GTR2 executable
+        run: |
+          chmod +x swarc-lifter-bundle/recomp_lift
+
+          LD_LIBRARY_PATH="$GITHUB_WORKSPACE/swarc-lifter-bundle" \
+          ./swarc-lifter-bundle/recomp_lift \
+            --exe private-assets/GTR2.exe \
+            --symbols symbols \
+            --out generated \
+            --manifest lifter.manifest
+
+          echo "GTR2 LIFTING COMPLETED"
+          ls -lah generated
+
+      - name: Upload GTR2 generated source
+        uses: actions/upload-artifact@v4
+        with:
+          name: gtr2-lifted-source
+          path: |
+            generated/
+            lifter.manifest
+          if-no-files-found: error
+          compression-level: 1
 
       - name: Upload lifter bundle
         uses: actions/upload-artifact@v4
