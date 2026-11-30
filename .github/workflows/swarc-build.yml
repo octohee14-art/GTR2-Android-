@@ -16,6 +16,7 @@ jobs:
       - name: Checkout GTR2 Android
         uses: actions/checkout@v4
 
+
       - name: Install build dependencies
         run: |
           sudo apt-get update
@@ -26,6 +27,7 @@ jobs:
             llvm-22-dev \
             libsdl3-dev \
             libfreetype-dev \
+            glslang-dev \
             glslang-tools \
             pkg-config \
             libavformat-dev \
