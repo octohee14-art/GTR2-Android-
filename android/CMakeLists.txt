@@ -10,10 +10,6 @@ if(NOT ANDROID_ABI STREQUAL "arm64-v8a")
     message(FATAL_ERROR "Only arm64-v8a supported")
 endif()
 
-if(CMAKE_SYSTEM_VERSION VERSION_LESS "34")
-    message(FATAL_ERROR "Android API 34 required; configure with -DANDROID_PLATFORM=android-34")
-endif()
-
 set(SWARC_DIR "${CMAKE_CURRENT_LIST_DIR}/../third_party/SwARc"
     CACHE PATH "SwARc source directory")
 
