@@ -34,7 +34,7 @@ add_library(recomp_base STATIC
     "${SWARC_DIR}/src/runtime/guest_memory.cpp"
     "${SWARC_DIR}/src/runtime/guest_alloc.cpp"
     "${SWARC_DIR}/src/runtime/lazy_mem.cpp"
-    "${SWARC_DIR}/src/runtime/platform.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/platform_android.cpp"
     "${SWARC_DIR}/src/runtime/pacing.cpp"
     "${SWARC_DIR}/src/runtime/write_watch.cpp")
 
