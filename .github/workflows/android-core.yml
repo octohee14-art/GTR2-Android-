@@ -1,0 +1,42 @@
+
+name: GTR2 Android ARM64 Core
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android-core:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout GTR2 Android
+        uses: actions/checkout@v4
+
+      - name: Checkout SwARc
+        uses: actions/checkout@v4
+        with:
+          repository: JTM-rootstorm/SwARc
+          path: third_party/SwARc
+
+      - name: Configure Android NDK
+        run: |
+          echo "ANDROID_NDK_HOME=$ANDROID_NDK_LATEST_HOME" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_ROOT=$ANDROID_NDK_LATEST_HOME" >> "$GITHUB_ENV"
+
+      - name: Configure CMake
+        run: |
+          cmake -S android -B build-android \
+            -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_LATEST_HOME/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=arm64-v8a \
+            -DANDROID_PLATFORM=android-34 \
+            -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build ARM64 core
+        run: |
+          cmake --build build-android \
+            --target gtr2_arm64_core \
+            --parallel 2
