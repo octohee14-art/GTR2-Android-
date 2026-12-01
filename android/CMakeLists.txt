@@ -48,13 +48,19 @@ add_library(recomp_x87 STATIC
     "${SWARC_DIR}/src/x86/sse.cpp"
     "${SWARC_DIR}/src/x86/sse_ext.cpp"
     "${SWARC_DIR}/src/x86/atomic128.cpp")
-
+    
 target_include_directories(recomp_x87 PUBLIC "${SWARC_DIR}/src")
 target_compile_features(recomp_x87 PUBLIC cxx_std_20)
 target_compile_options(recomp_x87 PRIVATE
     -O2 -ffp-contract=off -fno-fast-math)
 target_link_libraries(recomp_x87 PUBLIC softfloat recomp_base)
 set_target_properties(recomp_x87 PROPERTIES POSITION_INDEPENDENT_CODE ON)
+# Android ARM64 platform compatibility
+if(ANDROID AND ANDROID_ABI STREQUAL "arm64-v8a")
+    target_compile_definitions(recomp_base PRIVATE
+        __ANDROID_SWARC__
+    )
+endif()
 
 add_custom_target(gtr2_arm64_core
     DEPENDS recomp_log recomp_base recomp_x87)
