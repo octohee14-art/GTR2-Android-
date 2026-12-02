@@ -14,7 +14,7 @@ permissions:
 jobs:
   link:
     runs-on: ubuntu-latest
-    timeout-minutes: 360
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
@@ -36,7 +36,7 @@ jobs:
           ref: main
           path: SwARc
 
-            - name: Patch FPCR check
+      - name: Patch FPCR check
         run: |
           python3 - << 'EOF'
           p = "SwARc/src/runtime/platform.h"
@@ -71,13 +71,3 @@ jobs:
             -Wl,--no-undefined \
             -llog -landroid -ldl
           ls -lah libgtr2_core.so
-
-      - name: Simpan ke Release (draft)
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release create gtr2-core-${{ inputs.run_id }} \
-            --draft \
-            --title "GTR2 arm64 core (run ${{ inputs.run_id }})" \
-            --notes "Library hasil build lama, disimpan supaya tidak hilang." \
-            prebuilt/*.a
