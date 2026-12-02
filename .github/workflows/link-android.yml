@@ -29,6 +29,22 @@ jobs:
       - name: Cek isi
         run: ls -lah prebuilt
 
+      - name: Checkout SwARc
+        uses: actions/checkout@v4
+        with:
+          repository: JTM-rootstorm/SwARc
+          ref: main
+          path: SwARc
+
+      - name: Cari definisi simbol
+        run: |
+          cd SwARc/src
+          echo "=== file runtime ==="
+          ls runtime
+          echo "=== lokasi simbol ==="
+          grep -rnE "g_guest_base|(Resume|Dispatch|BadJump|Trap|Unimplemented|RaiseDivideError|Unreachable|Cpuid|Rdtsc)[[:space:]]*\(" \
+            --include=*.cpp --include=*.h . | head -120
+
       - name: Tes link jadi .so
         run: |
           CXX="$ANDROID_NDK_LATEST_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android26-clang++"
