@@ -1,6 +1,10 @@
 cmake_minimum_required(VERSION 3.25)
 project(GTR2AndroidCore LANGUAGES C CXX)
 
+file(GLOB_RECURSE GTR2_LIFTED_SOURCES
+    "${GTR2_GENERATED_DIR}/gen_*.cpp"
+)
+
 if(NOT ANDROID)
     message(FATAL_ERROR "Android NDK required")
 endif()
