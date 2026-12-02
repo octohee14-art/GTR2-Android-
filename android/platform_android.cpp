@@ -29,25 +29,59 @@ void SleepUntilNs(uint64_t t) {
     ) == EINTR) {}
 }
 
-void RunOnStack(void*, size_t, void (*fn)()) {
-    fn();
+namespace {
+ucontext_t g_caller_ctx, g_stack_ctx;
+}
+
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+
+void RunOnStack(void* stack, size_t size, void (*fn)()) {
+    getcontext(&g_stack_ctx);
+    g_stack_ctx.uc_stack.ss_sp = stack;
+    g_stack_ctx.uc_stack.ss_size = size;
+    g_stack_ctx.uc_link = &g_caller_ctx;
+
+    makecontext(&g_stack_ctx, fn, 0);
+    swapcontext(&g_caller_ctx, &g_stack_ctx);
 }
 
 struct Coroutine {
+    ucontext_t uc;
     void (*fn)(void*) = nullptr;
     void* arg = nullptr;
-    bool started = false;
+    bool started = true;
 };
 
+namespace {
+thread_local Coroutine* t_starting = nullptr;
+
+void CoroutineStart() {
+    Coroutine* c = t_starting;
+    c->fn(c->arg);
+    std::abort();
+}
+}
+
 Coroutine* NewCoroutine(
-    void*,
-    size_t,
+    void* stack,
+    size_t size,
     void (*fn)(void*),
     void* arg
 ) {
     auto* c = new Coroutine;
+
+    getcontext(&c->uc);
+    c->uc.uc_stack.ss_sp = stack;
+    c->uc.uc_stack.ss_size = size;
+    c->uc.uc_link = nullptr;
+
+    makecontext(&c->uc, CoroutineStart, 0);
+
     c->fn = fn;
     c->arg = arg;
+    c->started = false;
+
     return c;
 }
 
@@ -55,18 +89,20 @@ Coroutine* ThreadCoroutine() {
     return new Coroutine;
 }
 
-void SwitchCoroutine(Coroutine*, Coroutine* to) {
-    if (to && !to->started && to->fn) {
+void SwitchCoroutine(Coroutine* from, Coroutine* to) {
+    if (!to->started) {
         to->started = true;
-        to->fn(to->arg);
+        t_starting = to;
     }
 
-    std::abort();
+    swapcontext(&from->uc, &to->uc);
 }
 
 void FreeCoroutine(Coroutine* c) {
     delete c;
 }
+
+#pragma clang diagnostic pop
 
 FaultContext ReadFaultContext(const void* context) {
     FaultContext f{};
