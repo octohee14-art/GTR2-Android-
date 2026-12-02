@@ -127,9 +127,7 @@ target_include_directories(gtr2_lifted PRIVATE
     "${SWARC_DIR}/src"
 )
 
-target_compile_features(gtr2_lifted PRIVATE
-    cxx_std_20
-)
+target_compile_features(gtr2_lifted PRIVATE cxx_std_20)
 
 target_link_libraries(gtr2_lifted PRIVATE
     recomp_x87
@@ -143,4 +141,5 @@ add_custom_target(gtr2_arm64_core
         recomp_log
         recomp_base
         recomp_x87
+        gtr2_lifted
 )
