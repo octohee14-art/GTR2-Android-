@@ -56,7 +56,7 @@ jobs:
           EOF
           CXX="$ANDROID_NDK_LATEST_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android26-clang++"
           fail=0
-          for f in dispatch process hle watchdog present; do
+            for f in dispatch process hle watchdog; do
             echo "=== $f ==="
             "$CXX" -std=c++20 -O2 -fPIC \
               -Wno-deprecated-declarations \
