@@ -19,12 +19,17 @@ jobs:
       - name: Tampilkan API
         run: |
           cd SwARc
-          echo "=== top level ==="; ls
-          echo "=== docs/examples ==="; ls docs examples apps games tools 2>/dev/null | head -60
-          echo "=== README ==="; head -80 README.md
-          echo "=== x86/runtime.h ==="; cat src/x86/runtime.h
-          echo "=== x86/hle.h ==="; cat src/x86/hle.h
-          echo "=== fungsi di process.cpp ==="
-          grep -nE "^[A-Za-z_\[].*\)[[:space:]]*(const)?[[:space:]]*\{" src/x86/process.cpp | head -60
-          echo "=== kemungkinan main/launcher ==="
-          find . \( -name "main*.cpp" -o -name "*launcher*" -o -name "*host*.cpp" \) -not -path "./.git/*" | head -20
+          echo "=== ARCHITECTURE: judul bagian ==="
+          grep -n "^#" ARCHITECTURE.md | head -60
+          echo "=== CLAUDE.md (awal) ==="
+          head -80 CLAUDE.md | cut -c1-220
+          echo "=== isi platforms/win32 ==="
+          ls platforms platforms/win32 | head -40
+          find platforms/win32 -maxdepth 3 \( -name "*.h" -o -name "CMakeLists.txt" -o -name "*.cmake" \) | head -60
+          echo "=== RunProcess dan GameConfig ==="
+          grep -rnE "RunProcess|struct GameConfig" platforms/win32 --include=*.h --include=*.cpp | head -20
+          echo "=== opsi CMake ==="
+          grep -nE "option\(|RECOMP_" CMakeLists.txt | head -60
+          echo "=== cmake dan tests ==="
+          ls cmake
+          ls tests | head -40
