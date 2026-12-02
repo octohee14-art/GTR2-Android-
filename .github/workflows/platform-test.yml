@@ -1,0 +1,37 @@
+
+name: Test Android Platform Only
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compile-platform:
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Checkout GTR2 Android
+        uses: actions/checkout@v4
+
+      - name: Checkout SwARc
+        uses: actions/checkout@v4
+        with:
+          repository: JTM-rootstorm/SwARc
+          path: SwARc
+
+      - name: Setup Android NDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install NDK
+        run: sdkmanager "ndk;27.2.12479018"
+
+      - name: Compile platform only
+        run: |
+          "$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android34-clang++" \
+            -std=c++20 \
+            -Wno-deprecated-declarations \
+            -I SwARc/src \
+            -c android/platform_android.cpp \
+            -o platform_android.o
