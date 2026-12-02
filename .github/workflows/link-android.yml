@@ -1,0 +1,30 @@
+name: Link Android core (tanpa build ulang)
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "ID run build lama"
+        required: true
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  link:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Ambil library hasil build lama
+        uses: actions/download-artifact@v4
+        with:
+          name: gtr2-arm64-core
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: prebuilt
+
+      - name: Cek isi
+        run: ls -lah prebuilt
