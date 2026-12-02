@@ -103,6 +103,37 @@ set_target_properties(recomp_x87 PROPERTIES
     POSITION_INDEPENDENT_CODE ON
 )
 
+set(GTR2_GENERATED_DIR
+    "${CMAKE_CURRENT_LIST_DIR}/../generated")
+
+file(GLOB GTR2_LIFTED_SOURCES
+    "${GTR2_GENERATED_DIR}/gen_*.cpp")
+
+if(NOT GTR2_LIFTED_SOURCES)
+    message(FATAL_ERROR "Lifted GTR2 sources not found")
+endif()
+
+add_library(gtr2_lifted STATIC
+    ${GTR2_LIFTED_SOURCES}
+    "${GTR2_GENERATED_DIR}/table.cpp"
+)
+
+target_include_directories(gtr2_lifted PRIVATE
+    "${GTR2_GENERATED_DIR}"
+    "${SWARC_DIR}/src"
+)
+
+target_compile_features(gtr2_lifted PRIVATE
+    cxx_std_20
+)
+
+target_link_libraries(gtr2_lifted PRIVATE
+    recomp_x87
+    recomp_base
+    recomp_log
+    softfloat
+)
+
 add_custom_target(gtr2_arm64_core
     DEPENDS
         recomp_log
