@@ -1,0 +1,30 @@
+name: Intip SwARc
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  peek:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: JTM-rootstorm/SwARc
+          ref: main
+          path: SwARc
+
+      - name: Tampilkan API
+        run: |
+          cd SwARc
+          echo "=== top level ==="; ls
+          echo "=== docs/examples ==="; ls docs examples apps games tools 2>/dev/null | head -60
+          echo "=== README ==="; head -80 README.md
+          echo "=== x86/runtime.h ==="; cat src/x86/runtime.h
+          echo "=== x86/hle.h ==="; cat src/x86/hle.h
+          echo "=== fungsi di process.cpp ==="
+          grep -nE "^[A-Za-z_\[].*\)[[:space:]]*(const)?[[:space:]]*\{" src/x86/process.cpp | head -60
+          echo "=== kemungkinan main/launcher ==="
+          find . \( -name "main*.cpp" -o -name "*launcher*" -o -name "*host*.cpp" \) -not -path "./.git/*" | head -20
