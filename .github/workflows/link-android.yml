@@ -29,6 +29,20 @@ jobs:
       - name: Cek isi
         run: ls -lah prebuilt
 
+      - name: Tes link jadi .so
+        run: |
+          CXX="$ANDROID_NDK_LATEST_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android26-clang++"
+          cd prebuilt
+          "$CXX" -shared -o libgtr2_core.so \
+            -fuse-ld=lld -static-libstdc++ \
+            -Wl,--whole-archive \
+              libgtr2_lifted.a librecomp_x87.a librecomp_base.a \
+              librecomp_log.a libsoftfloat.a \
+            -Wl,--no-whole-archive \
+            -Wl,--no-undefined \
+            -llog -landroid -ldl
+          ls -lah libgtr2_core.so
+
       - name: Simpan ke Release (draft)
         env:
           GH_TOKEN: ${{ github.token }}
