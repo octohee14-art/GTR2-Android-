@@ -63,6 +63,19 @@ jobs:
             -o prebuilt/dispatch.o
           ls -lah prebuilt/dispatch.o
 
+      - name: Cari definisi simbol (tahap 2)
+        run: |
+          cd SwARc/src
+          echo "=== folder ==="
+          find . -maxdepth 2 -type d | sort
+          echo "=== file x86 ==="
+          ls x86
+          echo "=== lokasi simbol ==="
+          grep -rnE "(g_proc|CallThunk|GuestProcessorCount|CurrentThread|t_hle_depth|ReportPath)" \
+            --include=*.cpp . | grep -vE "^\./(ppc|a64)/" | head -80
+          echo "=== include di process.cpp ==="
+          grep -n "#include" x86/process.cpp
+
       - name: Tes link jadi .so
         run: |
           CXX="$ANDROID_NDK_LATEST_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android26-clang++"
