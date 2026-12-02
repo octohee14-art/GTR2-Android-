@@ -36,14 +36,26 @@ jobs:
           ref: main
           path: SwARc
 
-      - name: Cari definisi simbol
+            - name: Patch FPCR check
         run: |
-          cd SwARc/src
-          echo "=== file runtime ==="
-          ls runtime
-          echo "=== lokasi simbol ==="
-          grep -rnE "g_guest_base|(Resume|Dispatch|BadJump|Trap|Unimplemented|RaiseDivideError|Unreachable|Cpuid|Rdtsc)[[:space:]]*\(" \
-            --include=*.cpp --include=*.h . | head -120
+          python3 - << 'EOF'
+          p = "SwARc/src/runtime/platform.h"
+          s = open(p).read()
+          old = 'if (env.__fpcr & 0x01C09F07u) return "FPCR is not the default";'
+          new = 'uint64_t fpcr = 0; __asm__ volatile("mrs %0, fpcr" : "=r"(fpcr)); if (fpcr & 0x01C09F07u) return "FPCR is not the default";'
+          assert old in s, "baris FPCR tidak ditemukan"
+          open(p, "w").write(s.replace(old, new))
+          EOF
+
+      - name: Compile dispatch.cpp
+        run: |
+          "$ANDROID_NDK_LATEST_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android26-clang++" \
+            -std=c++20 -O2 -fPIC \
+            -Wno-deprecated-declarations \
+            -I SwARc/src \
+            -c SwARc/src/x86/dispatch.cpp \
+            -o prebuilt/dispatch.o
+          ls -lah prebuilt/dispatch.o
 
       - name: Tes link jadi .so
         run: |
@@ -51,6 +63,7 @@ jobs:
           cd prebuilt
           "$CXX" -shared -o libgtr2_core.so \
             -fuse-ld=lld -static-libstdc++ \
+            dispatch.o \
             -Wl,--whole-archive \
               libgtr2_lifted.a librecomp_x87.a librecomp_base.a \
               librecomp_log.a libsoftfloat.a \
