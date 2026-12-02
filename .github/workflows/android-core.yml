@@ -37,6 +37,43 @@ jobs:
           run-id: ${{ inputs.lift_run_id }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Locate and normalize lifted files
+        shell: bash
+        run: |
+          mkdir -p generated
+
+          echo "=== Search generated C++ ==="
+          find . -type f \( -name 'gen_*.cpp' -o -name 'table.cpp' \) \
+            -not -path './build-android/*' \
+            -print
+
+          GEN_FILE="$(find . -type f -name 'gen_000.cpp' \
+            -not -path './build-android/*' -print -quit)"
+
+          if [ -z "$GEN_FILE" ]; then
+            echo "::error::gen_000.cpp not found in downloaded artifact"
+            exit 1
+          fi
+
+          SOURCE_DIR="$(dirname "$GEN_FILE")"
+          cp "$SOURCE_DIR"/gen_*.cpp generated/
+
+          TABLE_FILE="$(find "$SOURCE_DIR" -type f -name 'table.cpp' -print -quit)"
+          if [ -z "$TABLE_FILE" ]; then
+            TABLE_FILE="$(find . -type f -name 'table.cpp' \
+              -not -path './build-android/*' -print -quit)"
+          fi
+
+          if [ -z "$TABLE_FILE" ]; then
+            echo "::error::table.cpp not found"
+            exit 1
+          fi
+
+          cp "$TABLE_FILE" generated/table.cpp
+
+          echo "=== Final generated directory ==="
+          ls -lh generated/gen_*.cpp generated/table.cpp
+
       - name: Configure Android NDK
         run: |
           echo "ANDROID_NDK_HOME=$ANDROID_NDK_LATEST_HOME" >> "$GITHUB_ENV"
