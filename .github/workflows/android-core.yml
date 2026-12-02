@@ -3,10 +3,16 @@ name: GTR2 Android ARM64 Core
 
 on:
   workflow_dispatch:
+    inputs:
+      lift_run_id:
+        description: "Run ID workflow lifting yang hijau"
+        required: true
+        type: string
 
 permissions:
   contents: read
-
+  actions: read
+  
 jobs:
   android-core:
     runs-on: ubuntu-24.04
@@ -21,6 +27,15 @@ jobs:
         with:
           repository: JTM-rootstorm/SwARc
           path: third_party/SwARc
+
+      - name: Download lifted GTR2 sources
+        uses: actions/download-artifact@v4
+        with:
+          name: gtr2-lifted-source
+          path: generated
+          repository: ${{ github.repository }}
+          run-id: ${{ inputs.lift_run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Configure Android NDK
         run: |
