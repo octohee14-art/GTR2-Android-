@@ -95,3 +95,12 @@ jobs:
             -Wl,--no-undefined \
             -llog -landroid -ldl
           ls -lah libgtr2_core.so
+
+      - name: Simpan hasil
+        uses: actions/upload-artifact@v4
+        with:
+          name: gtr2-core-so
+          path: |
+            prebuilt/libgtr2_core.so
+            prebuilt/x86_*.o
+          if-no-files-found: error
