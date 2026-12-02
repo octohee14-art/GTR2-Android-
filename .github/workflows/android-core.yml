@@ -92,3 +92,13 @@ jobs:
           cmake --build build-android \
             --target gtr2_arm64_core \
             --parallel 2
+
+      - name: Upload ARM64 core libraries
+        uses: actions/upload-artifact@v4
+        with:
+          name: gtr2-arm64-core
+          path: |
+            build-android/**/*.a
+            build-android/**/*.so
+          if-no-files-found: error
+          retention-days: 7
