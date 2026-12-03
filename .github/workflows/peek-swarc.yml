@@ -19,13 +19,14 @@ jobs:
       - name: Tampilkan API
         run: |
           cd SwARc
-          echo "=== ARCHITECTURE: Game projects ==="
-          sed -n '88,163p' ARCHITECTURE.md | cut -c1-240
-          echo "=== win32/process.h ==="
-          cat platforms/win32/src/win32/process.h | cut -c1-240
-          echo "=== win32/CLAUDE.md (awal) ==="
-          head -60 platforms/win32/CLAUDE.md | cut -c1-240
-          echo "=== lifter win32 ==="
-          ls platforms/win32/lifter
-          echo "=== usage recomp_lift ==="
-          grep -nE "usage|--[a-z-]+" tools/lifter_x86/main.cpp | head -40
+          echo "=== recomp_add_lifted ==="
+          grep -rn "recomp_add_lifted" CMakeLists.txt cmake platforms/win32/CMakeLists.txt | head -20
+          sed -n '280,335p' CMakeLists.txt | cut -c1-200
+          echo "=== target di platforms/win32 ==="
+          grep -nE "add_library|target_link_libraries|recomp_add" platforms/win32/CMakeLists.txt | cut -c1-200 | head -80
+          echo "=== contoh pemakaian RunProcess ==="
+          grep -rln "RunProcess" tests platforms --include=*.cpp | head
+          echo "=== dependensi host ==="
+          grep -nE "find_package|pkg_check|FetchContent|DXVK" cmake/host.cmake | cut -c1-200 | head -40
+          echo "=== docs win32 ==="
+          ls platforms/win32/docs
