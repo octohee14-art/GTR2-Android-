@@ -19,10 +19,11 @@ jobs:
       - name: Tampilkan API
         run: |
           cd SwARc
-          echo "=== sumber pesan fatal ==="
-          grep -rn "unlifted address" --include=*.cpp --include=*.h . | cut -c1-220 | head
-          echo "=== berkas lifter ==="
-          ls tools/lifter_x86 docs 2>/dev/null
-          echo "=== manifest dan simbol ==="
-          grep -rniE "functions\.tsv|jumptables|manifest" tools/lifter_x86 ARCHITECTURE.md docs 2>/dev/null \
-            | grep -vE "^Binary" | cut -c1-240 | head -90
+          echo "=== ARCHITECTURE: Lifter ==="
+          sed -n '226,316p' ARCHITECTURE.md | cut -c1-240
+          echo "=== kata kunci manifest di lifter ==="
+          grep -nE '"(function|entry|replace|host|native|jumptable|jump_table|table|symbols|data|skip)"' tools/lifter_x86/*.cpp | cut -c1-220 | head -40 || true
+          echo "=== opsi lifter ==="
+          grep -nE '"--[a-z-]+"' tools/lifter_x86/main.cpp | cut -c1-220 | head -40 || true
+          echo "=== dispatch.cpp 360-410 ==="
+          sed -n '360,410p' src/x86/dispatch.cpp | cut -c1-200
