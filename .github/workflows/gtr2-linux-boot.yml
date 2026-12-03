@@ -1,0 +1,153 @@
+name: GTR2 uji boot di Linux
+
+on:
+  workflow_dispatch:
+    inputs:
+      lift_run_id:
+        description: "ID run 'Build SwARc Lifter' yang menghasilkan artifact gtr2-lifted-source"
+        required: true
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  boot:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 340
+    steps:
+      - name: Install dependensi
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            cmake ninja-build clang-22 llvm-22-dev \
+            libsdl3-dev libfreetype-dev glslang-dev glslang-tools \
+            pkg-config libfontconfig-dev \
+            libavformat-dev libavcodec-dev libavutil-dev libswscale-dev \
+            libvulkan-dev libvulkan1 mesa-vulkan-drivers xvfb ccache
+
+      - name: Checkout SwARc
+        uses: actions/checkout@v4
+        with:
+          repository: JTM-rootstorm/SwARc
+          ref: main
+          path: third_party/SwARc
+
+      - name: Checkout private GTR2 assets
+        uses: actions/checkout@v4
+        with:
+          repository: octohee14-art/GTR2-Private-Assets
+          token: ${{ secrets.PRIVATE_ASSETS_TOKEN }}
+          path: private-assets
+
+      - name: Ambil kode hasil lift
+        uses: actions/download-artifact@v4
+        with:
+          name: gtr2-lifted-source
+          run-id: ${{ inputs.lift_run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: lifted-in
+
+      - name: Cek kode hasil lift
+        run: |
+          ls lifted-in
+          ls lifted-in/generated | head -20
+          test -n "$(ls lifted-in/generated/*.cpp 2>/dev/null | head -1)"
+
+      - name: Buat proyek game
+        run: |
+          mkdir -p gtr2-linux
+
+          cat > gtr2-linux/CMakeLists.txt << 'EOF'
+          cmake_minimum_required(VERSION 3.25)
+          project(GTR2Linux LANGUAGES C CXX)
+
+          set(SWARC_DIR "" CACHE PATH "SwARc source")
+          set(GTR2_GENERATED_DIR "" CACHE PATH "Hasil lift")
+
+          add_subdirectory("${SWARC_DIR}" swarc)
+
+          recomp_add_lifted(gtr2_lifted "${GTR2_GENERATED_DIR}")
+
+          add_executable(gtr2 main.cpp $<TARGET_OBJECTS:gtr2_lifted>)
+          target_link_libraries(gtr2 PRIVATE recomp_win32)
+          target_compile_features(gtr2 PRIVATE cxx_std_20)
+
+          # Modul HLE yang ada di SwARc (hanya yang tersedia)
+          foreach(t recomp_d3d9 recomp_dsound recomp_dinput8 recomp_xinput recomp_dbghelp)
+            if(TARGET ${t})
+              message(STATUS "HLE dipakai: ${t}")
+              target_link_libraries(gtr2 PRIVATE ${t})
+            else()
+              message(STATUS "HLE tidak tersedia: ${t}")
+            endif()
+          endforeach()
+          EOF
+
+          cat > gtr2-linux/main.cpp << 'EOF'
+          #include <cstdio>
+          #include "win32/process.h"
+
+          int main(int argc, char** argv) {
+            if (argc < 3) {
+              std::fprintf(stderr, "pakai: gtr2 <GTR2.exe> <folder-game>\n");
+              return 2;
+            }
+            recomp::win32::GameConfig game;
+            game.id = "gtr2";
+            game.guest_dir = "C:\\Program Files\\SimBin\\GTR2";
+            game.exe_name = "GTR2.exe";
+            return recomp::RunProcess(game, argv[1], argv[2]);
+          }
+          EOF
+
+      - name: Cache compiler
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.cache/ccache
+          key: ccache-gtr2-${{ inputs.lift_run_id }}
+          restore-keys: ccache-gtr2-
+
+      - name: Configure
+        run: |
+          ccache --max-size=5G
+          cmake -S gtr2-linux -B build-linux -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_C_COMPILER=clang-22 \
+            -DCMAKE_CXX_COMPILER=clang++-22 \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache \
+            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
+            -DRECOMP_LLVM_ROOT=/usr/lib/llvm-22 \
+            -DRECOMP_ALLOW_MISSING_TEST_TOOLS=ON \
+            -DSWARC_DIR="$GITHUB_WORKSPACE/third_party/SwARc" \
+            -DGTR2_GENERATED_DIR="$GITHUB_WORKSPACE/lifted-in/generated"
+
+      - name: Build gtr2
+        run: cmake --build build-linux --target gtr2 --parallel 2
+
+      - name: Simpan cache compiler
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.cache/ccache
+          key: ccache-gtr2-${{ inputs.lift_run_id }}-${{ github.run_id }}
+
+      - name: Jalankan (tanpa layar, maks 3 menit)
+        run: |
+          export SDL_AUDIODRIVER=dummy
+          export GTR2_BACKGROUND=1
+          set +e
+          timeout 180 xvfb-run -a -s "-screen 0 1280x720x24" \
+            ./build-linux/gtr2 private-assets/GTR2.exe private-assets 2>&1 | tee run.log
+          echo "exit code: ${PIPESTATUS[0]}" | tee -a run.log
+          exit 0
+
+      - name: Simpan log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gtr2-boot-log
+          path: |
+            run.log
+            ~/.local/share/gtr2
+          if-no-files-found: warn
