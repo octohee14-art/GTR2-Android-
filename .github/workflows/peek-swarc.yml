@@ -19,14 +19,12 @@ jobs:
       - name: Tampilkan API
         run: |
           cd SwARc
-          echo "=== HeapSetInformation di source? ==="
-          grep -rn "HeapSetInformation" . --include=*.cpp --include=*.h --include=*.md | cut -c1-200 | head
-          echo "=== contoh fungsi: HeapFree ==="
-          f=$(grep -rl "HeapFree" platforms/win32/src | head -1)
+          echo "=== hle.h (definisi makro) ==="
+          sed -n '100,200p' src/x86/hle.h | cut -c1-200
+          echo "=== kernel32.cpp (awal) ==="
+          head -45 platforms/win32/src/win32/kernel32.cpp | cut -c1-200
+          echo "=== contoh fungsi kernel32 ==="
+          f=$(grep -lE "HLE\(kernel32, (GetProcessHeap|HeapAlloc|GetTickCount|SetLastError)," platforms/win32/src/win32/kernel32*.cpp | head -1)
           echo "FILE=$f"
-          n=$(grep -n "HeapFree" "$f" | head -1 | cut -d: -f1)
-          sed -n "$((n-30)),$((n+30))p" "$f" | cut -c1-200
-          echo "=== makro pendaftaran ==="
-          grep -rnE "define (HLE|RECOMP_HLE|WIN32_|STDCALL|REGISTER)" platforms/win32/src src/x86 | cut -c1-200 | head -20
-          echo "=== file di win32/src ==="
-          ls platforms/win32/src/win32 | head -60
+          n=$(grep -nE "HLE\(kernel32, (GetProcessHeap|HeapAlloc|GetTickCount|SetLastError)," "$f" | head -1 | cut -d: -f1)
+          sed -n "$((n-25)),$((n+20))p" "$f" | cut -c1-200
