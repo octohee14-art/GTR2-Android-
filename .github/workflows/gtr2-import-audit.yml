@@ -1,0 +1,70 @@
+name: GTR2 audit import (cepat)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout SwARc
+        uses: actions/checkout@v4
+        with:
+          repository: JTM-rootstorm/SwARc
+          ref: main
+          path: SwARc
+
+      - name: Checkout private GTR2 assets
+        uses: actions/checkout@v4
+        with:
+          repository: octohee14-art/GTR2-Private-Assets
+          token: ${{ secrets.PRIVATE_ASSETS_TOKEN }}
+          path: private-assets
+
+      - name: Install pefile
+        run: sudo apt-get update && sudo apt-get install -y python3-pefile
+
+      - name: Audit import
+        run: |
+          cat > audit.py << 'EOF'
+          import pathlib, re, pefile
+
+          pe = pefile.PE("private-assets/GTR2.exe")
+          src = ""
+          for p in pathlib.Path("SwARc/platforms/win32/src").rglob("*"):
+              if p.suffix in (".cpp", ".h", ".inc"):
+                  src += p.read_text(errors="ignore") + "\n"
+          known = set(re.findall(r"[A-Za-z_][A-Za-z0-9_@]*", src))
+
+          entries = list(getattr(pe, "DIRECTORY_ENTRY_IMPORT", []))
+          entries += list(getattr(pe, "DIRECTORY_ENTRY_DELAY_IMPORT", []))
+          total_missing = 0
+          for e in entries:
+              dll = e.dll.decode().lower()
+              names, missing = [], []
+              for imp in e.imports:
+                  if imp.name is None:
+                      missing.append("ordinal#%d" % imp.ordinal)
+                      continue
+                  n = imp.name.decode()
+                  names.append(n)
+                  if n not in known:
+                      missing.append(n)
+              total_missing += len(missing)
+              print("=== %s: %d import, %d kemungkinan belum ada" % (dll, len(names) + len([m for m in missing if m.startswith("ordinal")]), len(missing)))
+              for m in sorted(missing):
+                  print("   BELUM ADA?", m)
+          print()
+          print("TOTAL kemungkinan belum ada:", total_missing)
+          EOF
+          python3 audit.py | tee audit.txt
+
+      - name: Simpan hasil
+        uses: actions/upload-artifact@v4
+        with:
+          name: gtr2-import-audit
+          path: audit.txt
