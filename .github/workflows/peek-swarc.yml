@@ -19,11 +19,7 @@ jobs:
       - name: Tampilkan API
         run: |
           cd SwARc
-          echo "=== ARCHITECTURE: Lifter ==="
-          sed -n '226,316p' ARCHITECTURE.md | cut -c1-240
-          echo "=== kata kunci manifest di lifter ==="
-          grep -nE '"(function|entry|replace|host|native|jumptable|jump_table|table|symbols|data|skip)"' tools/lifter_x86/*.cpp | cut -c1-220 | head -40 || true
-          echo "=== opsi lifter ==="
-          grep -nE '"--[a-z-]+"' tools/lifter_x86/main.cpp | cut -c1-220 | head -40 || true
-          echo "=== dispatch.cpp 360-410 ==="
-          sed -n '360,410p' src/x86/dispatch.cpp | cut -c1-200
+          echo "=== program.cpp: parser manifest ==="
+          sed -n '105,215p' tools/lifter_x86/program.cpp | cut -c1-200
+          echo "=== pemakaian tsv ==="
+          grep -n "tsv" tools/lifter_x86/*.cpp | cut -c1-200 | head -20
