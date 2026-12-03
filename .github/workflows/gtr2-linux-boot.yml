@@ -69,7 +69,7 @@ jobs:
 
           recomp_add_lifted(gtr2_lifted "${GTR2_GENERATED_DIR}")
 
-          add_executable(gtr2 main.cpp $<TARGET_OBJECTS:gtr2_lifted>)
+          add_executable(gtr2 main.cpp hle_extra.cpp $<TARGET_OBJECTS:gtr2_lifted>)
           target_link_libraries(gtr2 PRIVATE recomp_win32)
           target_compile_features(gtr2 PRIVATE cxx_std_20)
 
@@ -98,6 +98,17 @@ jobs:
             game.guest_dir = "C:\\Program Files\\SimBin\\GTR2";
             game.exe_name = "GTR2.exe";
             return recomp::RunProcess(game, argv[1], argv[2]);
+          }
+          EOF
+
+          cat > gtr2-linux/hle_extra.cpp << 'EOF'
+          // Fungsi Windows tambahan untuk GTR2 yang belum ada di SwARc.
+          // Tambahkan fungsi baru di bawah, satu blok HLE per fungsi.
+          #include "win32/hle.h"
+
+          // BOOL HeapSetInformation(HANDLE, HEAP_INFORMATION_CLASS, PVOID, SIZE_T)
+          HLE("kernel32.dll", HeapSetInformation, 4) {
+            return 1;  // TRUE
           }
           EOF
 
