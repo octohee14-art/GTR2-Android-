@@ -74,7 +74,7 @@ jobs:
           target_compile_features(gtr2 PRIVATE cxx_std_20)
 
           # Modul HLE yang ada di SwARc (hanya yang tersedia)
-          foreach(t recomp_d3d9 recomp_dsound recomp_dinput8 recomp_xinput recomp_dbghelp)
+          foreach(t recomp_d3d9 recomp_dsound recomp_dinput8 recomp_xinput recomp_dbghelp recomp_mss32 recomp_bink)
             if(TARGET ${t})
               message(STATUS "HLE dipakai: ${t}")
               target_link_libraries(gtr2 PRIVATE ${t})
@@ -103,13 +103,91 @@ jobs:
 
           cat > gtr2-linux/hle_extra.cpp << 'EOF'
           // Fungsi Windows tambahan untuk GTR2 yang belum ada di SwARc.
+          // Sebagian besar hanya stub: mengembalikan nilai aman tanpa menyentuh memori guest.
           // Tambahkan fungsi baru di bawah, satu blok HLE per fungsi.
+          #include <chrono>
+          #include <cstdint>
+          #include <thread>
+
           #include "win32/hle.h"
 
-          // BOOL HeapSetInformation(HANDLE, HEAP_INFORMATION_CLASS, PVOID, SIZE_T)
-          HLE("kernel32.dll", HeapSetInformation, 4) {
-            return 1;  // TRUE
+          using namespace recomp;
+          using namespace recomp::hle;
+
+          constexpr uint64_t kFalse = 0;
+          constexpr uint64_t kTrue = 1;
+          constexpr uint64_t kMinus1 = 0xFFFFFFFFull;  // SOCKET_ERROR / INVALID_SOCKET / INADDR_NONE
+
+          // ---- kernel32 ----
+          HLE("kernel32.dll", HeapSetInformation, 4) { return kTrue; }
+          HLE("kernel32.dll", EncodePointer, 1) { return Arg(c, 0); }
+          HLE("kernel32.dll", DecodePointer, 1) { return Arg(c, 0); }
+          HLE("kernel32.dll", GetConsoleCP, 0) { return 0; }
+          HLE("kernel32.dll", GetConsoleMode, 2) { return kFalse; }
+          HLE("kernel32.dll", WriteConsoleW, 5) { return kFalse; }
+          HLE("kernel32.dll", GetDriveTypeW, 1) { return 3; }  // DRIVE_FIXED
+          HLE("kernel32.dll", PeekNamedPipe, 6) { return kFalse; }
+          HLE("kernel32.dll", QueueUserAPC, 3) { return kFalse; }
+          HLE("kernel32.dll", SetCurrentDirectoryA, 1) { return kTrue; }
+          HLE("kernel32.dll", SleepEx, 2) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(uint32_t(Arg(c, 0))));
+            return 0;
           }
+
+          // ---- user32 ----
+          HLE("user32.dll", CreateDialogParamA, 5) { return 0; }
+          HLE("user32.dll", DestroyCursor, 1) { return kTrue; }
+          HLE("user32.dll", EnumChildWindows, 3) { return kTrue; }
+          HLE("user32.dll", EnumWindows, 2) { return kTrue; }
+          HLE("user32.dll", GetDlgCtrlID, 1) { return 0; }
+          HLE("user32.dll", GetDlgItem, 2) { return 0; }
+          HLE("user32.dll", GetScrollInfo, 3) { return kFalse; }
+          HLE("user32.dll", MapVirtualKeyExA, 3) { return 0; }
+          HLE("user32.dll", SendDlgItemMessageA, 5) { return 0; }
+          HLE("user32.dll", ToAsciiEx, 6) { return 0; }  // tidak ada karakter hasil terjemahan
+
+          // ---- gdi32 ----
+          HLE("gdi32.dll", CreateDIBSection, 6) { return 0; }
+          HLE("gdi32.dll", CreatePen, 3) { return 1; }
+          HLE("gdi32.dll", Polyline, 3) { return kTrue; }
+          HLE("gdi32.dll", SetMapMode, 2) { return 1; }  // MM_TEXT
+          HLE("gdi32.dll", SetMapperFlags, 2) { return 0; }
+          HLE("gdi32.dll", SetTextAlign, 2) { return 0; }
+
+          // ---- advapi32 (keamanan: dianggap gagal / tidak relevan) ----
+          HLE("advapi32.dll", AccessCheck, 8) { return kFalse; }
+          HLE("advapi32.dll", AddAccessAllowedAce, 4) { return kTrue; }
+          HLE("advapi32.dll", AllocateAndInitializeSid, 11) { return kFalse; }
+          HLE("advapi32.dll", FreeSid, 1) { return 0; }
+          HLE("advapi32.dll", GetLengthSid, 1) { return 0; }
+          HLE("advapi32.dll", ImpersonateSelf, 1) { return kFalse; }
+          HLE("advapi32.dll", InitializeAcl, 3) { return kTrue; }
+          HLE("advapi32.dll", InitializeSecurityDescriptor, 2) { return kTrue; }
+          HLE("advapi32.dll", IsValidSecurityDescriptor, 1) { return kTrue; }
+          HLE("advapi32.dll", OpenProcessToken, 3) { return kFalse; }
+          HLE("advapi32.dll", OpenThreadToken, 4) { return kFalse; }
+          HLE("advapi32.dll", RegDeleteValueA, 2) { return 2; }  // ERROR_FILE_NOT_FOUND
+          HLE("advapi32.dll", RevertToSelf, 0) { return kTrue; }
+          HLE("advapi32.dll", SetSecurityDescriptorDacl, 4) { return kTrue; }
+          HLE("advapi32.dll", SetSecurityDescriptorGroup, 3) { return kTrue; }
+          HLE("advapi32.dll", SetSecurityDescriptorOwner, 3) { return kTrue; }
+
+          // ---- shell32 ----
+          HLE("shell32.dll", SHFileOperationA, 1) { return 1; }  // gagal
+          HLE("shell32.dll", SHGetSpecialFolderPathA, 4) { return kFalse; }
+          HLE("shell32.dll", ShellExecuteA, 6) { return 2; }  // gagal (<= 32)
+
+          // ---- ws2_32 (jaringan tidak tersedia) ----
+          HLE("ws2_32.dll", accept, 3) { return kMinus1; }
+          HLE("ws2_32.dll", getpeername, 3) { return kMinus1; }
+          HLE("ws2_32.dll", getsockname, 3) { return kMinus1; }
+          HLE("ws2_32.dll", inet_addr, 1) { return kMinus1; }
+          HLE("ws2_32.dll", inet_ntoa, 1) { return 0; }
+          HLE("ws2_32.dll", listen, 2) { return kMinus1; }
+          HLE("ws2_32.dll", recv, 4) { return kMinus1; }
+          HLE("ws2_32.dll", select, 5) { return kMinus1; }
+          HLE("ws2_32.dll", shutdown, 2) { return kMinus1; }
+          HLE("ws2_32.dll", WSAAsyncSelect, 4) { return kMinus1; }
           EOF
 
       - name: Cache compiler
@@ -145,11 +223,13 @@ jobs:
 
       - name: Jalankan (tanpa layar, maks 3 menit)
         run: |
+          echo "=== isi private-assets ===" | tee run.log
+          ls -la private-assets | head -60 | tee -a run.log
           export SDL_AUDIODRIVER=dummy
           export GTR2_BACKGROUND=1
           set +e
           timeout 180 xvfb-run -a -s "-screen 0 1280x720x24" \
-            ./build-linux/gtr2 private-assets/GTR2.exe private-assets 2>&1 | tee run.log
+            ./build-linux/gtr2 private-assets/GTR2.exe private-assets 2>&1 | tee -a run.log
           echo "exit code: ${PIPESTATUS[0]}" | tee -a run.log
           exit 0
 
