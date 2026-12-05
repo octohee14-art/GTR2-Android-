@@ -9,7 +9,7 @@ on:
       max_rounds:
         description: "Maksimal putaran perbaikan otomatis"
         required: true
-        default: "3"
+        default: "6"
 
 permissions:
   contents: write
@@ -31,7 +31,7 @@ jobs:
             libsdl3-dev libfreetype-dev glslang-dev glslang-tools \
             pkg-config libfontconfig-dev \
             libavformat-dev libavcodec-dev libavutil-dev libswscale-dev \
-            libvulkan-dev libvulkan1 mesa-vulkan-drivers xvfb ccache
+            libvulkan-dev libvulkan1 mesa-vulkan-drivers xvfb ccache python3-pefile
 
       - name: Checkout SwARc
         uses: actions/checkout@v4
@@ -239,8 +239,44 @@ jobs:
           export GTR2_BACKGROUND=1
           ccache --max-size=5G
 
-          mkdir -p gtr2 symbols lifted-in/generated
-          touch symbols/functions.tsv symbols/exports.tsv symbols/jumptables.tsv
+          # alat bantu: baca tabel lompatan (jmp [reg*4+tabel]) dari GTR2.exe
+          cat > jt.py << 'EOF'
+          import struct, sys
+          import pefile
+
+          def find_table(read, ranges, j):
+              b = read(j, 8)
+              # FF 24 SIB(scale=4, base=disp32) imm32  ->  jmp dword ptr [reg*4 + tabel]
+              if not (b[0] == 0xFF and b[1] == 0x24 and (b[2] >> 6) == 2 and (b[2] & 7) == 5):
+                  return None
+              table = struct.unpack("<I", b[3:7])[0]
+              targets = []
+              for k in range(256):
+                  try:
+                      v = struct.unpack("<I", read(table + 4 * k, 4))[0]
+                  except Exception:
+                      break
+                  if not any(a <= v < e for a, e in ranges) or abs(v - j) > 0x4000:
+                      break
+                  targets.append(v)
+              return targets or None
+
+          if __name__ == "__main__":
+              exe, j = sys.argv[1], int(sys.argv[2], 16)
+              pe = pefile.PE(exe)
+              base = pe.OPTIONAL_HEADER.ImageBase
+              ranges = [(base + s.VirtualAddress,
+                         base + s.VirtualAddress + max(s.Misc_VirtualSize, s.SizeOfRawData))
+                        for s in pe.sections if s.Characteristics & 0x20000000]
+              t = find_table(lambda va, n: pe.get_data(va - base, n), ranges, j)
+              if not t:
+                  sys.exit(1)
+              print("%08X\t%s" % (j, ",".join("%08X" % x for x in t)))
+          EOF
+
+          SYM="$GITHUB_WORKSPACE/gtr2/symbols"
+          mkdir -p gtr2 "$SYM" lifted-in/generated
+          touch "$SYM/functions.tsv" "$SYM/exports.tsv" "$SYM/jumptables.tsv"
           MAN="$GITHUB_WORKSPACE/gtr2/lifter.manifest"
           touch "$MAN"
 
@@ -253,7 +289,7 @@ jobs:
             rm -rf lifted-in/generated && mkdir -p lifted-in/generated
             ./lifter-bundle/recomp_lift \
               --exe private-assets/GTR2.exe \
-              --symbols symbols \
+              --symbols "$SYM" \
               --out lifted-in/generated \
               --manifest "$MAN" > "lift-$i.log" 2>&1 || { echo "LIFT GAGAL"; tail -20 "lift-$i.log"; break; }
 
@@ -282,16 +318,24 @@ jobs:
             grep -E "FATAL|unimplemented|unlifted" "run-$i.log" | head -5
             tail -12 "run-$i.log"
 
-            addr=$(grep -oE "unlifted address [0-9A-Fa-f]+" "run-$i.log" | head -1 | awk '{print $3}')
+            line=$(grep -m1 -oE "unlifted address [0-9A-Fa-f]+ from [0-9A-Fa-f]+" "run-$i.log" || true)
+            addr=$(echo "$line" | awk '{print $3}')
+            from=$(echo "$line" | awk '{print $5}')
             if [ -z "$addr" ]; then
               echo "Tidak ada alamat unlifted di log. Berhenti di putaran $i."
               break
             fi
-            if grep -qE "^entry +$addr" "$MAN"; then
-              echo "Alamat $addr sudah ada di manifest tapi masih gagal. Berhenti."
+            if python3 jt.py private-assets/GTR2.exe "$from" > jt-new.txt 2>/dev/null \
+               && ! grep -q "^$from"$'\t' "$SYM/jumptables.tsv"; then
+              cat jt-new.txt >> "$SYM/jumptables.tsv"
+              echo "Tabel lompatan baru di $from: $(cut -f2 jt-new.txt)"
+            elif ! grep -qE "^entry +$addr" "$MAN"; then
+              echo "entry $addr  # otomatis putaran $i" >> "$MAN"
+              echo "Entry baru: $addr"
+            else
+              echo "Alamat $addr sudah ditangani tapi masih gagal. Berhenti."
               break
             fi
-            echo "entry $addr  # otomatis putaran $i" >> "$MAN"
           done
           echo "SELESAI"
 
@@ -307,7 +351,7 @@ jobs:
         run: |
           git config user.name "github-actions"
           git config user.email "github-actions@users.noreply.github.com"
-          git add gtr2/lifter.manifest
+          git add gtr2/lifter.manifest gtr2/symbols
           if git diff --cached --quiet; then
             echo "manifest tidak berubah"
           else
@@ -326,4 +370,5 @@ jobs:
             build-*.log
             configure-*.log
             gtr2/lifter.manifest
+            gtr2/symbols/jumptables.tsv
           if-no-files-found: warn
