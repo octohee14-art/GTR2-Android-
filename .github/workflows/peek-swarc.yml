@@ -18,11 +18,10 @@ jobs:
 
       - name: Tampilkan API
         run: |
-          cd SwARc
-          echo "=== pemakaian lifted_dlls ==="
-          grep -rnE "lifted_dlls|LiftedDll" platforms src --include=*.cpp --include=*.h | cut -c1-200 | head -40 || true
-          echo "=== BindImport ==="
-          grep -rn "BindImport" platforms src --include=*.cpp --include=*.h | cut -c1-200 | head -20 || true
-          n=$(grep -n "BindImport(" src/x86/hle.cpp | head -1 | cut -d: -f1)
-          echo "--- hle.cpp sekitar baris $n ---"
-          sed -n "$((n-5)),$((n+60))p" src/x86/hle.cpp | cut -c1-200
+          cd SwARc/platforms/win32/src/win32
+          echo "=== hle.cpp 30-110 ==="
+          sed -n '30,110p' hle.cpp | cut -c1-200
+          echo "=== kernel32.cpp 155-260 ==="
+          sed -n '155,260p' kernel32.cpp | cut -c1-200
+          echo "=== process.cpp 180-230 ==="
+          sed -n '180,230p' process.cpp | cut -c1-200
