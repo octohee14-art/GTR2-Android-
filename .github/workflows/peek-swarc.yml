@@ -16,12 +16,17 @@ jobs:
           ref: main
           path: SwARc
 
+
       - name: Tampilkan API
         run: |
-          cd SwARc/platforms/win32/src/win32
-          echo "=== hle.cpp 30-110 ==="
-          sed -n '30,110p' hle.cpp | cut -c1-200
-          echo "=== kernel32.cpp 155-260 ==="
-          sed -n '155,260p' kernel32.cpp | cut -c1-200
-          echo "=== process.cpp 180-230 ==="
-          sed -n '180,230p' process.cpp | cut -c1-200
+          cd SwARc
+          W=platforms/win32/src/win32
+          echo "=== GetProcAddress di kernel32.cpp ==="
+          n=$(grep -n 'GetProcAddress, ' $W/kernel32.cpp | head -1 | cut -d: -f1)
+          sed -n "$((n-5)),$((n+40))p" $W/kernel32.cpp | cut -c1-200
+          echo "=== definisi MapModule ==="
+          grep -rn "MapModule" platforms/win32/src | cut -c1-200 | head
+          echo "=== process.cpp 230-340 ==="
+          sed -n '230,340p' $W/process.cpp | cut -c1-200
+          echo "=== API export PeImage ==="
+          grep -rniE "export" src/x86/pe*.h platforms/win32/src/win32/*.h 2>/dev/null | cut -c1-200 | head -20 || true
