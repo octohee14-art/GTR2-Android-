@@ -55,6 +55,38 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: lifter-bundle
 
+      - name: Tambal SwARc (fungsi registry yang kurang)
+        run: |
+          python3 - << 'EOF'
+          p = "third_party/SwARc/platforms/win32/src/win32/advapi32.cpp"
+          s = open(p).read()
+          marker = 'HLE("advapi32.dll", RegCloseKey, 1) {'
+          assert marker in s, "RegCloseKey tidak ditemukan"
+          if 'RegCreateKeyA' in s:
+              print("RegCreateKeyA sudah ada, tidak perlu ditambal")
+          else:
+              new = '''HLE("advapi32.dll", RegCreateKeyA, 3) {
+            std::lock_guard<std::mutex> l(g_reg_mu);
+            LoadOnce();
+            std::string base = RootName(Arg(c, 0));
+            if (base.empty()) return kErrorInvalidHandle;
+            std::string path = Join(base, GStr(Arg(c, 1)));
+            bool existed = g_reg.count(path);
+            for (size_t i = 0; i <= path.size(); i++)
+              if (i == path.size() || path[i] == '\\\\') g_reg[path.substr(0, i)];
+            uint32_t h = g_next_hkey += 4;
+            g_open[h] = path;
+            Wr32(Arg(c, 2), h);
+            if (!existed) Save();
+            return kErrorSuccess;
+          }
+
+          '''
+              s = s.replace(marker, new + marker, 1)
+              open(p, "w").write(s)
+              print("RegCreateKeyA ditambahkan")
+          EOF
+
       - name: Buat proyek game
         run: |
           mkdir -p gtr2-linux
@@ -247,8 +279,8 @@ jobs:
               ./build-linux/gtr2 private-assets/GTR2.exe private-assets >> "run-$i.log" 2>&1
             echo "exit code: $?" >> "run-$i.log"
             set -e
-               grep -E "FATAL|unimplemented|unlifted" "run-$i.log" | head -5
-               tail -12 "run-$i.log"
+            grep -E "FATAL|unimplemented|unlifted" "run-$i.log" | head -5
+            tail -12 "run-$i.log"
 
             addr=$(grep -oE "unlifted address [0-9A-Fa-f]+" "run-$i.log" | head -1 | awk '{print $3}')
             if [ -z "$addr" ]; then
