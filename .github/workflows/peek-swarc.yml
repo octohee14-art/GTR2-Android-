@@ -19,10 +19,7 @@ jobs:
       - name: Tampilkan API
         run: |
           cd SwARc
-          echo "=== semua fungsi Reg* yang sudah ada ==="
-          grep -rnE 'HLE\("advapi32.dll", Reg' platforms/win32/src | cut -c1-200 || true
-          echo "=== contoh implementasi ==="
-          f=$(grep -rlE 'HLE\("advapi32.dll", (RegCreateKeyExA|RegOpenKeyExA)' platforms/win32/src | head -1)
-          echo "FILE=$f"
-          n=$(grep -nE 'HLE\("advapi32.dll", (RegCreateKeyExA|RegOpenKeyExA)' "$f" | head -1 | cut -d: -f1)
-          sed -n "$((n-40)),$((n+45))p" "$f" | cut -c1-200
+          echo "=== ARCHITECTURE: Multiple modules ==="
+          sed -n '317,342p' ARCHITECTURE.md | cut -c1-240
+          echo "=== pemuatan DLL di process.cpp ==="
+          grep -nE "dll|Dll|DLL|module|Module" src/x86/process.cpp | cut -c1-200 | head -50 || true
