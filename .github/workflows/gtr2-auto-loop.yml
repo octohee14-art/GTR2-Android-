@@ -130,6 +130,7 @@ jobs:
             game.id = "gtr2";
             game.guest_dir = "C:\\Program Files\\SimBin\\GTR2";
             game.exe_name = "GTR2.exe";
+            game.lifted_dlls.push_back({"net.dll", 0});
             return recomp::RunProcess(game, argv[1], argv[2]);
           }
           EOF
@@ -274,11 +275,32 @@ jobs:
               print("%08X\t%s" % (j, ",".join("%08X" % x for x in t)))
           EOF
 
+          # alat bantu: alamat ini milik modul mana (exe atau net.dll)?
+          cat > mod.py << 'EOF'
+          import sys
+          import pefile
+          a = int(sys.argv[1], 16)
+          for name, path in (("net", "private-assets/net.dll"), ("exe", "private-assets/GTR2.exe")):
+              pe = pefile.PE(path)
+              b = pe.OPTIONAL_HEADER.ImageBase
+              if b <= a < b + pe.OPTIONAL_HEADER.SizeOfImage:
+                  print(name)
+                  break
+          else:
+              print("exe")
+          EOF
+
           SYM="$GITHUB_WORKSPACE/gtr2/symbols"
           mkdir -p gtr2 "$SYM" lifted-in/generated
           touch "$SYM/functions.tsv" "$SYM/exports.tsv" "$SYM/jumptables.tsv"
           MAN="$GITHUB_WORKSPACE/gtr2/lifter.manifest"
           touch "$MAN"
+          SYMN="$GITHUB_WORKSPACE/gtr2/symbols-net"
+          mkdir -p "$SYMN"
+          touch "$SYMN/functions.tsv" "$SYMN/exports.tsv" "$SYMN/jumptables.tsv"
+          MANN="$GITHUB_WORKSPACE/gtr2/net.manifest"
+          touch "$MANN"
+          test -f private-assets/net.dll || echo "PERINGATAN: net.dll tidak ada di private-assets"
 
           rounds="${{ inputs.max_rounds }}"
           for i in $(seq 1 "$rounds"); do
@@ -290,8 +312,11 @@ jobs:
             ./lifter-bundle/recomp_lift \
               --exe private-assets/GTR2.exe \
               --symbols "$SYM" \
-              --out lifted-in/generated \
-              --manifest "$MAN" > "lift-$i.log" 2>&1 || { echo "LIFT GAGAL"; tail -20 "lift-$i.log"; break; }
+              --manifest "$MAN" \
+              --module private-assets/net.dll \
+              --symbols "$SYMN" \
+              --manifest "$MANN" \
+              --out lifted-in/generated > "lift-$i.log" 2>&1 || { echo "LIFT GAGAL"; tail -20 "lift-$i.log"; break; }
 
             cmake -S gtr2-linux -B build-linux -G Ninja \
               -DCMAKE_BUILD_TYPE=Release \
@@ -325,13 +350,17 @@ jobs:
               echo "Tidak ada alamat unlifted di log. Berhenti di putaran $i."
               break
             fi
-            if python3 jt.py private-assets/GTR2.exe "$from" > jt-new.txt 2>/dev/null \
-               && ! grep -q "^$from"$'\t' "$SYM/jumptables.tsv"; then
-              cat jt-new.txt >> "$SYM/jumptables.tsv"
-              echo "Tabel lompatan baru di $from: $(cut -f2 jt-new.txt)"
-            elif ! grep -qE "^entry +$addr" "$MAN"; then
-              echo "entry $addr  # otomatis putaran $i" >> "$MAN"
-              echo "Entry baru: $addr"
+            mf=$(python3 mod.py "$from")
+            ma=$(python3 mod.py "$addr")
+            if [ "$mf" = "net" ]; then PEF=private-assets/net.dll; SYMF="$SYMN"; else PEF=private-assets/GTR2.exe; SYMF="$SYM"; fi
+            if [ "$ma" = "net" ]; then MANA="$MANN"; else MANA="$MAN"; fi
+            if python3 jt.py "$PEF" "$from" > jt-new.txt 2>/dev/null \
+               && ! grep -q "^$from"$'\t' "$SYMF/jumptables.tsv"; then
+              cat jt-new.txt >> "$SYMF/jumptables.tsv"
+              echo "Tabel lompatan baru di $from ($mf): $(cut -f2 jt-new.txt)"
+            elif ! grep -qE "^entry +$addr" "$MANA"; then
+              echo "entry $addr  # otomatis putaran $i" >> "$MANA"
+              echo "Entry baru: $addr ($ma)"
             else
               echo "Alamat $addr sudah ditangani tapi masih gagal. Berhenti."
               break
@@ -351,7 +380,7 @@ jobs:
         run: |
           git config user.name "github-actions"
           git config user.email "github-actions@users.noreply.github.com"
-          git add gtr2/lifter.manifest gtr2/symbols
+          git add gtr2/lifter.manifest gtr2/symbols gtr2/net.manifest gtr2/symbols-net
           if git diff --cached --quiet; then
             echo "manifest tidak berubah"
           else
@@ -371,4 +400,6 @@ jobs:
             configure-*.log
             gtr2/lifter.manifest
             gtr2/symbols/jumptables.tsv
+            gtr2/net.manifest
+            gtr2/symbols-net/jumptables.tsv
           if-no-files-found: warn
