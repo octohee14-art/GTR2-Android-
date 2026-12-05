@@ -19,7 +19,10 @@ jobs:
       - name: Tampilkan API
         run: |
           cd SwARc
-          echo "=== ARCHITECTURE: Multiple modules ==="
-          sed -n '317,342p' ARCHITECTURE.md | cut -c1-240
-          echo "=== pemuatan DLL di process.cpp ==="
-          grep -nE "dll|Dll|DLL|module|Module" src/x86/process.cpp | cut -c1-200 | head -50 || true
+          echo "=== pemakaian lifted_dlls ==="
+          grep -rnE "lifted_dlls|LiftedDll" platforms src --include=*.cpp --include=*.h | cut -c1-200 | head -40 || true
+          echo "=== BindImport ==="
+          grep -rn "BindImport" platforms src --include=*.cpp --include=*.h | cut -c1-200 | head -20 || true
+          n=$(grep -n "BindImport(" src/x86/hle.cpp | head -1 | cut -d: -f1)
+          echo "--- hle.cpp sekitar baris $n ---"
+          sed -n "$((n-5)),$((n+60))p" src/x86/hle.cpp | cut -c1-200
