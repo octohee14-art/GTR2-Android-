@@ -247,7 +247,8 @@ jobs:
               ./build-linux/gtr2 private-assets/GTR2.exe private-assets >> "run-$i.log" 2>&1
             echo "exit code: $?" >> "run-$i.log"
             set -e
-            tail -8 "run-$i.log"
+               grep -E "FATAL|unimplemented|unlifted" "run-$i.log" | head -5
+               tail -12 "run-$i.log"
 
             addr=$(grep -oE "unlifted address [0-9A-Fa-f]+" "run-$i.log" | head -1 | awk '{print $3}')
             if [ -z "$addr" ]; then
