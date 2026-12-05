@@ -19,7 +19,10 @@ jobs:
       - name: Tampilkan API
         run: |
           cd SwARc
-          echo "=== program.cpp: parser manifest ==="
-          sed -n '105,215p' tools/lifter_x86/program.cpp | cut -c1-200
-          echo "=== pemakaian tsv ==="
-          grep -n "tsv" tools/lifter_x86/*.cpp | cut -c1-200 | head -20
+          echo "=== semua fungsi Reg* yang sudah ada ==="
+          grep -rnE 'HLE\("advapi32.dll", Reg' platforms/win32/src | cut -c1-200 || true
+          echo "=== contoh implementasi ==="
+          f=$(grep -rlE 'HLE\("advapi32.dll", (RegCreateKeyExA|RegOpenKeyExA)' platforms/win32/src | head -1)
+          echo "FILE=$f"
+          n=$(grep -nE 'HLE\("advapi32.dll", (RegCreateKeyExA|RegOpenKeyExA)' "$f" | head -1 | cut -d: -f1)
+          sed -n "$((n-40)),$((n+45))p" "$f" | cut -c1-200
