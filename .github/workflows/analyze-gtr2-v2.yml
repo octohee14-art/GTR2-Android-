@@ -1,0 +1,68 @@
+name: Analyze GTR2 v2
+
+on:
+  workflow_dispatch:
+
+jobs:
+  analyze:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout repo ini (berisi GTR2.exe)
+        uses: actions/checkout@v4
+
+      # pcrecomp harus sejajar dengan folder nfsu2 (skrip memakai ../pcrecomp)
+      - name: Checkout pcrecomp
+        uses: actions/checkout@v4
+        with:
+          repository: sp00nznet/pcrecomp
+          path: pcrecomp
+
+      - name: Checkout nfsu2-recompiled (referensi skrip)
+        uses: actions/checkout@v4
+        with:
+          repository: codepdbh/nfsu2-recompiled
+          path: nfsu2
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: pip install pefile capstone
+
+      - name: Lihat isi skrip dan bantuan
+        continue-on-error: true
+        run: |
+          mkdir -p work
+          {
+            echo "== nfsu2 root"; ls nfsu2
+            echo "== nfsu2/scripts"; ls nfsu2/scripts
+            echo "== pcrecomp/tools"; ls pcrecomp/tools
+            echo "== normalize_exe --help"; python nfsu2/scripts/normalize_exe.py --help
+            echo "== run_lift --help"; python nfsu2/scripts/run_lift.py --help
+          } 2>&1 | tee work/00_help.log
+
+      - name: Normalize exe
+        continue-on-error: true
+        working-directory: nfsu2
+        run: python scripts/normalize_exe.py ../GTR2.exe ../work/GTR2.analysis.exe 2>&1 | tee ../work/01_normalize.log
+
+      - name: Seed vtable
+        continue-on-error: true
+        working-directory: nfsu2
+        run: python ../pcrecomp/tools/cpp/vtable_scan.py ../work/GTR2.analysis.exe --seeds ../work/vtable_seeds.json 2>&1 | tee ../work/02_vtable.log
+
+      - name: Seed RTTI
+        continue-on-error: true
+        working-directory: nfsu2
+        run: python ../pcrecomp/tools/cpp/rtti.py ../work/GTR2.analysis.exe --seeds ../work/rtti_seeds.json 2>&1 | tee ../work/03_rtti.log
+
+      - name: Upload semua hasil dan log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gtr2-analysis-v2
+          path: work
